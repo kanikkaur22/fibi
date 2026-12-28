@@ -5,7 +5,7 @@ import { api, supabase } from './api'
 import { URL } from './config'
 
 const MIN_AGE = 13
-const TOO_YOUNG = 'fibi-too-young'
+const TOO_YOUNG = 'fibi-too-young-2' // 2: the first one locked people without letting them check the date
 const INVITE = 'fibi-invite'
 const TAUGHT = 'fibi-taught'
 export const isTaught = () => localStorage.getItem(TAUGHT) === 'yes'
@@ -64,10 +64,11 @@ export function Front({ entering, signedIn }: { entering: (on: boolean) => void;
     }
   }
 
-  if (young) return <><Hero bigLogo kicker="" title="not yet." /><main><p>u can’t join fibi right now.</p></main></>
   const tooYoung = () => { localStorage.setItem(TOO_YOUNG, 'yes'); setYoung(true) }
 
   if (step === 'back') return <LoginForm title="welcome back." onBack={() => setStep(isTaught() ? 'choose' : 'practice')} />
+  // Existing accounts already passed this, so they can still sign in.
+  if (young) return <><Hero bigLogo kicker="" title="not yet." /><main><p>fibi is 13 and up, so u can’t join right now.</p></main>{!signedIn && <Back onClick={() => setStep('back')} />}</>
   if (invite) {
     return <Invited token={invite} onBack={() => setStep('back')} onYoung={tooYoung} onGone={() => { forgetInvite(); setInvite(null); setStep(isTaught() ? 'choose' : 'practice') }}
       onJoin={(as) => enter(as, async () => { await api.joinGroup(invite); forgetInvite() })} />
@@ -133,12 +134,13 @@ function Who({ button, onOk, onYoung }: { button: string; onOk: (name: string) =
   const [name, setName] = useState('')
   const [month, setMonth] = useState('')
   const [year, setYear] = useState('')
+  const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     // Without the day, counts from the end of the month, so nobody gets in early.
-    if (new Date(Number(year) + MIN_AGE, Number(month) + 1, 1) > new Date()) return onYoung()
+    if (new Date(Number(year) + MIN_AGE, Number(month) + 1, 1) > new Date()) return checking ? onYoung() : setChecking(true)
     setBusy(true)
     setError((await onOk(name.trim())) ?? '')
     setBusy(false)
@@ -148,11 +150,12 @@ function Who({ button, onOk, onYoung }: { button: string; onOk: (name: string) =
       <Field label="what friends call u" maxLength={20} autoComplete="given-name" value={name} onChange={setName} />
       <fieldset className="born">
         <legend>when were u born? (we don’t save it)</legend>
-        <select required aria-label="month" autoComplete="bday-month" value={month} onChange={(e) => setMonth(e.target.value)}><option value="" disabled>month</option>{MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}</select>
-        <select required aria-label="year" autoComplete="bday-year" value={year} onChange={(e) => setYear(e.target.value)}><option value="" disabled>year</option>{Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i).map((y) => <option key={y}>{y}</option>)}</select>
+        <select required aria-label="month" autoComplete="bday-month" value={month} onChange={(e) => { setMonth(e.target.value); setChecking(false) }}><option value="" disabled>month</option>{MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}</select>
+        <select required aria-label="year" autoComplete="bday-year" value={year} onChange={(e) => { setYear(e.target.value); setChecking(false) }}><option value="" disabled>year</option>{Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i).map((y) => <option key={y}>{y}</option>)}</select>
       </fieldset>
       {error && <p className="notice" role="alert">{error}</p>}
-      <button className="big" disabled={busy || !name.trim() || !month || !year}>{busy ? 'one sec…' : button}</button>
+      {checking && <p className="notice" role="alert">u picked {MONTHS[Number(month)]} {year}. is that right?</p>}
+      <button className="big" disabled={busy || !name.trim() || !month || !year}>{busy ? 'one sec…' : checking ? 'yes, that’s right' : button}</button>
     </form>
   )
 }
