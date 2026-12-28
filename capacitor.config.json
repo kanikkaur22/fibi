@@ -1,0 +1,14 @@
+{
+  "appId": "app.fibi.game",
+  "appName": "fibi",
+  "webDir": "dist",
+  "backgroundColor": "#13231c",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
